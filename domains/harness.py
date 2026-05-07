@@ -7,12 +7,11 @@ sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
 import argparse
 import importlib
 import importlib.util
-import os
+import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+
 import pandas as pd
-from hydra import compose, initialize_config_dir
-from types import ModuleType
 
 
 def get_dataset(domain, subset=""):
@@ -21,6 +20,9 @@ def get_dataset(domain, subset=""):
         df = pd.read_csv(f"./domains/imo/{domain.split('_')[-1]}bench{subset}.csv", dtype=str)
     elif domain in ["search_arena", "paper_review"]:
         df = pd.read_csv(f"./domains/{domain}/dataset{subset}.csv", dtype=str)
+    elif domain == "philosophy_writing":
+        from domains.philosophy_writing.harness import _dataset_for_subset
+        df = _dataset_for_subset(subset)
     return df
 
 def run_agent(TaskAgent, model, row, evals_folder, format_input_dict, question_id_col):
@@ -28,7 +30,13 @@ def run_agent(TaskAgent, model, row, evals_folder, format_input_dict, question_i
     chat_history_path = os.path.join(evals_folder, f"chat_history_{question_id}.md")
     agent = TaskAgent(model=model, chat_history_file=chat_history_path)
     inputs = format_input_dict(row)
+    if inputs.get("domain") == "philosophy_writing":
+        task_dir = os.path.join(evals_folder, str(question_id))
+        os.makedirs(task_dir, exist_ok=True)
+        inputs["artifact_dir"] = task_dir
     prediction, _ = agent.forward(inputs)
+    if isinstance(prediction, dict):
+        prediction = prediction.get("essay", json.dumps(prediction))
     return prediction
 
 
@@ -69,6 +77,19 @@ def harness(
     subset="",
     proofs_dname=None,
 ):
+    if domain == "philosophy_writing":
+        from domains.philosophy_writing.harness import harness as philosophy_harness
+        return philosophy_harness(
+            agent_path=agent_path,
+            output_dir=output_dir,
+            run_id=run_id,
+            num_samples=num_samples,
+            save_interval=save_interval,
+            num_workers=num_workers,
+            resume_from=resume_from,
+            subset=subset,
+        )
+
     # Dynamically import functions based on the domain
     utils_prefix = domain.split("_", 1)[1] + "_" if domain.startswith("imo_") else ""
     domain_folder = domain.split('_')[0] if "imo_" in domain else domain
@@ -178,6 +199,7 @@ if __name__ == "__main__":
         choices=[
             "search_arena",
             "paper_review",
+            "philosophy_writing",
             "balrog_babyai",
             "balrog_babaisai",
             "balrog_minihack",
@@ -196,7 +218,10 @@ if __name__ == "__main__":
         "--num_samples",
         type=int,
         default=-1,
-        help="Number of samples to evaluate, -1 for all",
+        help=(
+            "Cap evaluated rows (-1 = full subset). "
+            "For philosophy_writing only, 0 produces an empty predictions.csv without loading TaskAgent."
+        ),
     )
     parser.add_argument(
         "--save_interval", type=int, default=100, help="Save to CSV every n samples"
@@ -224,7 +249,7 @@ if __name__ == "__main__":
         parser.error("--proofs_dname is required when domain is 'imo_proof_grading'")
 
     # Human preferences domains
-    if domain in ["search_arena", "paper_review", "imo_grading", "imo_proof", "imo_proof_grading"]:
+    if domain in ["search_arena", "paper_review", "philosophy_writing", "imo_grading", "imo_proof", "imo_proof_grading"]:
         output_folder = harness(
             agent_path=args.agent_path,
             output_dir=args.output_dir,
@@ -240,6 +265,8 @@ if __name__ == "__main__":
 
     # Balrog game domains
     elif "balrog" in domain:
+        from hydra import compose, initialize_config_dir
+
         from domains.balrog.eval import harness_balrog
 
         env_name = domain.split("_")[-1]
@@ -271,6 +298,8 @@ if __name__ == "__main__":
 
     # Genesis Robotic Control Domains
     elif "genesis" in domain:
+        from hydra import compose, initialize_config_dir
+
         from domains.genesis.eval import harness_genesis
 
         env_name = domain.split("_")[-1]

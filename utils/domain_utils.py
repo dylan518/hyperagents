@@ -2,6 +2,8 @@ def get_domain_score_key(domain):
     # Human preferences domains
     if domain in ["search_arena", "paper_review", "imo_grading"]:
         return "overall_accuracy"
+    elif domain == "philosophy_writing":
+        return "overall_score"
     # Balrog game domains
     elif "balrog" in domain:
         return "average_progress"
@@ -19,6 +21,11 @@ def get_domain_score_key(domain):
 def get_domain_splits(domain, eval_test=False):
     # Human preferences domains
     if domain in ["search_arena", "paper_review", "imo_grading"]:
+        splits = ["train", "val"]
+        if eval_test:
+            splits.append("test")
+        return splits
+    elif domain == "philosophy_writing":
         splits = ["train", "val"]
         if eval_test:
             splits.append("test")
@@ -41,6 +48,8 @@ def can_domain_ensembled(domain):
     # Human preferences domains
     if domain in ["search_arena", "paper_review"]:
         return True
+    elif domain == "philosophy_writing":
+        return False
     # Balrog game domains
     elif "balrog" in domain:
         return False
@@ -62,6 +71,8 @@ def get_domain_eval_subset(domain):
     # Human preferences domains
     if domain in ["search_arena", "paper_review"]:
         return "_filtered_100_train"
+    elif domain == "philosophy_writing":
+        return "train"
     # Balrog game domains
     elif "balrog" in domain:
         return ""
@@ -83,6 +94,8 @@ def get_domain_test_subset(domain):
     # Human preferences domains
     if domain in ["search_arena", "paper_review"]:
         return "_filtered_100_test"
+    elif domain == "philosophy_writing":
+        return "test"
     # Balrog game domains
     elif "balrog" in domain:
         return ""
@@ -104,6 +117,8 @@ def get_domain_stagedeval_samples(domain):
     # Human preferences domains
     if domain in ["search_arena", "paper_review"]:
         return 10
+    elif domain == "philosophy_writing":
+        return 1
     # Balrog game domains
     elif "balrog" in domain:
         return 1
@@ -126,6 +141,8 @@ def get_domain_stagedeval_frac(domain):
     # Human preferences domains
     if domain in ["search_arena", "paper_review"]:
         return 10/100
+    elif domain == "philosophy_writing":
+        return 1/3
     # Balrog game domains
     elif "balrog_babyai" in domain:
         return 1/10
@@ -148,6 +165,8 @@ def get_domain_stagedeval_frac(domain):
 def has_domain_val_subset(domain):
     # Human preferences domains
     if domain in ["search_arena", "paper_review"]:
+        return True
+    elif domain == "philosophy_writing":
         return True
     # Balrog game domains
     elif "balrog" in domain:

@@ -18,6 +18,7 @@ if __name__ == "__main__":
         choices=[
             "search_arena",
             "paper_review",
+            "philosophy_writing",
             "balrog_babyai",
             "balrog_babaisai",
             "balrog_minihack",

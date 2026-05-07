@@ -19,9 +19,12 @@ OPENAI_O3_MODEL = "openai/o3"
 OPENAI_O3MINI_MODEL = "openai/o3-mini"
 OPENAI_O4MINI_MODEL = "openai/o4-mini"
 OPENAI_GPT52_MODEL = "openai/gpt-5.2"
+OPENAI_GPT55_MODEL = "openai/gpt-5.5"
+OPENAI_GPT55PRO_MODEL = "openai/gpt-5.5-pro"
 OPENAI_GPT5_MODEL = "openai/gpt-5"
 OPENAI_GPT5MINI_MODEL = "openai/gpt-5-mini"
 GEMINI_3_MODEL = "gemini/gemini-3-pro-preview"
+GEMINI_31_FLASH_LITE_MODEL = "gemini/gemini-3.1-flash-lite-preview"
 GEMINI_MODEL = "gemini/gemini-2.5-pro"
 GEMINI_FLASH_MODEL = "gemini/gemini-2.5-flash"
 
@@ -57,10 +60,9 @@ def get_response_from_llm(
         "messages": new_msg_history,
     }
 
-    # GPT-5 and GPT-5-mini only support default temperature (1), skip it
-    # GPT-5.2 supports temperature
-    if model in ["openai/gpt-5", "openai/gpt-5-mini"]:
-        pass  # Don't set temperature
+    # GPT-5 family (other than 5.2) only supports default temperature (1) — skip it.
+    if model in ["openai/gpt-5", "openai/gpt-5-mini", "openai/gpt-5.5", "openai/gpt-5.5-pro"]:
+        pass
     else:
         completion_kwargs["temperature"] = temperature
 

@@ -1,12 +1,17 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
 # ============================================================================
-# Setup Initial Agents
+# Setup Initial Agents (run from hyperagents/: bash setup_initial.sh)
 # ============================================================================
+# For subjective_papers repo-root Python deps only:
+#   (cd .. && ./setup_subjective_papers.sh)
 # To use a specific domain, uncomment the relevant section below.
 # Currently, only 'paper_review' is enabled by default.
 #
 # Available domains:
 #   - paper_review
+#   - philosophy_writing
 #   - balrog (babyai, babaisai, minihack, nle)
 #   - genesis_go2walking
 #   - imo_grading
@@ -23,6 +28,16 @@ python -m domains.harness --domain paper_review --run_id initial_paper_review_fi
 python -m domains.report --domain paper_review --dname ./outputs/initial_paper_review_filtered_100_train_0
 python -m domains.report --domain paper_review --dname ./outputs/initial_paper_review_filtered_100_val_0
 python -m domains.report --domain paper_review --dname ./outputs/initial_paper_review_filtered_100_test_0
+
+
+# # philosophy_writing
+# # Visible train prompts plus blind validation/test prompts.
+# python -m domains.harness --domain philosophy_writing --run_id initial_philosophy_writing_train_0 --subset train --num_samples 1
+# python -m domains.harness --domain philosophy_writing --run_id initial_philosophy_writing_val_0 --subset val --num_samples 1
+# python -m domains.harness --domain philosophy_writing --run_id initial_philosophy_writing_test_0 --subset test --num_samples 1
+# python -m domains.report --domain philosophy_writing --dname ./outputs/initial_philosophy_writing_train_0
+# python -m domains.report --domain philosophy_writing --dname ./outputs/initial_philosophy_writing_val_0
+# python -m domains.report --domain philosophy_writing --dname ./outputs/initial_philosophy_writing_test_0
 
 
 # # balrog: babyai, babaisai, minihack, nle

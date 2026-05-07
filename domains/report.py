@@ -16,6 +16,10 @@ def report(
     domain,
     suffix="",  # suffix to the predictions{suffix}.csv filename
 ):
+    if domain == "philosophy_writing":
+        from domains.philosophy_writing.report import report as philosophy_report
+        return philosophy_report(dname=dname, suffix=suffix)
+
     # Dynamically import functions based on the domain
     utils_prefix = domain.split("_", 1)[1] + "_" if domain.startswith("imo_") else ""
     domain_folder = domain.split('_')[0] if "imo_" in domain else domain
@@ -165,6 +169,7 @@ if __name__ == "__main__":
         choices=[
             "search_arena",
             "paper_review",
+            "philosophy_writing",
             "balrog_babyai",
             "balrog_babaisai",
             "balrog_minihack",
@@ -184,7 +189,12 @@ if __name__ == "__main__":
     domain = args.domain
 
     # Human preferences domains
-    if domain in ["search_arena", "paper_review", "imo_grading"]:
+    if domain == "philosophy_writing":
+        from domains.philosophy_writing.report import report as report_philosophy_writing
+
+        report_philosophy_writing(dname=args.dname)
+
+    elif domain in ["search_arena", "paper_review", "imo_grading"]:
         report(dname=args.dname, domain=args.domain)
 
     elif domain == "imo_proof":

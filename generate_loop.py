@@ -46,6 +46,58 @@ from utils.gl_utils import (
 )
 
 
+def _read_json_if_exists(path):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return None
+
+
+def _archive_node_record(output_dir, genid, domains):
+    record = {
+        "genid": genid,
+        "metadata_path": os.path.join(output_dir, f"gen_{genid}", "metadata.json"),
+        "scores": {},
+        "task_outputs": {},
+    }
+    metadata = _read_json_if_exists(record["metadata_path"]) or {}
+    record.update(
+        {
+            "parent_genid": metadata.get("parent_genid"),
+            "run_eval": metadata.get("run_eval"),
+            "run_full_eval": metadata.get("run_full_eval"),
+            "valid_parent": metadata.get("valid_parent"),
+            "curr_patch_files": metadata.get("curr_patch_files", []),
+            "patch_metadata": metadata.get("patch_metadata", {}),
+            "meta_rationale_path": metadata.get("meta_rationale_path"),
+            "meta_rationale_json_path": metadata.get("meta_rationale_json_path"),
+        }
+    )
+    for domain in domains:
+        for split in get_domain_splits(domain) or ["train"]:
+            score = get_score(domain, output_dir, genid, split=split)
+            if score is not None:
+                record["scores"][f"{domain}:{split}"] = score
+        eval_dir = os.path.join(output_dir, f"gen_{genid}", f"{domain}_eval")
+        pred_path = os.path.join(eval_dir, "predictions.csv")
+        report_path = os.path.join(eval_dir, "report.json")
+        if os.path.exists(pred_path) or os.path.exists(report_path):
+            record["task_outputs"][domain] = {
+                "predictions_path": pred_path if os.path.exists(pred_path) else None,
+                "report_path": report_path if os.path.exists(report_path) else None,
+            }
+    return record
+
+
+def save_archive_node_record(output_dir, genid, domains):
+    record = _archive_node_record(output_dir, genid, domains)
+    path = os.path.join(output_dir, "archive_records.jsonl")
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(json.dumps(record) + "\n")
+    return record
+
+
 def run_harness_polyglot(root_dir, output_dir, genid, skip_staged_eval=False, num_samples=-1):
     # NOTE: the harness for polyglot is different because each task instance needs a docker container
     from domains.polyglot.harness import harness as harness_polyglot
@@ -611,6 +663,13 @@ def generate(
                 local_agentoutput_folder, "model_patch.diff"
             )
             metadata["curr_patch_files"].append(local_patch_file)
+            local_rationale_file = os.path.join(local_agentoutput_folder, "meta_rationale.md")
+            local_rationale_json_file = os.path.join(local_agentoutput_folder, "meta_rationale.json")
+            if os.path.exists(local_rationale_file):
+                metadata["meta_rationale_path"] = local_rationale_file
+            if os.path.exists(local_rationale_json_file):
+                metadata["meta_rationale_json_path"] = local_rationale_json_file
+                metadata["patch_metadata"] = _read_json_if_exists(local_rationale_json_file) or {}
             run_eval = file_exist_and_not_empty(local_patch_file)
             metadata["run_eval"] = run_eval
 
@@ -712,6 +771,7 @@ def generate(
         metadata["valid_parent"] = metadata["run_eval"] and (eval_successful or meta_patch_files is not None)
         with open(os.path.join(gen_output_dir, "metadata.json"), "w") as f:
             json.dump(metadata, f, indent=4)
+        save_archive_node_record(output_dir, current_genid, domains)
 
     return metadata
 
@@ -787,12 +847,19 @@ def generate_loop(
         # Create initial node
         if meta_patch_files is None or len(meta_patch_files) <= 0:
             archive = update_and_save_archive(output_dir, [], new_node="initial")
+            gen_output_dir = os.path.join(output_dir, f"gen_initial")
             metadata = {
-                "gen_output_dir": os.path.join(output_dir, f"gen_initial"),
+                "gen_output_dir": gen_output_dir,
+                "current_genid": "initial",
+                "parent_genid": None,
                 "prev_patch_files": [],
                 "curr_patch_files": [],
                 "run_eval": True,
+                "valid_parent": True,
             }
+            with open(os.path.join(gen_output_dir, "metadata.json"), "w") as f:
+                json.dump(metadata, f, indent=4)
+            save_archive_node_record(output_dir, "initial", domains)
         elif reset_task_agent:
             # Task agent is the same as initial agent
             meta_patch_files = process_meta_patch_files(meta_patch_files, output_dir, reset_task_agent=reset_task_agent, reset_meta_agent=reset_meta_agent)
@@ -814,6 +881,7 @@ def generate_loop(
             }
             with open(os.path.join(gen_output_dir, "metadata.json"), "w") as f:
                 json.dump(metadata, f, indent=4)
+            save_archive_node_record(output_dir, "initial", domains)
         else:
             # Process meta patch files
             meta_patch_files = process_meta_patch_files(meta_patch_files, output_dir, reset_task_agent=reset_task_agent, reset_meta_agent=reset_meta_agent)
@@ -1032,6 +1100,7 @@ if __name__ == "__main__":
         choices=[
             "search_arena",
             "paper_review",
+            "philosophy_writing",
             "balrog_babyai",
             "balrog_babaisai",
             "balrog_minihack",

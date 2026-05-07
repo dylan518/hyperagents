@@ -16,6 +16,12 @@ class TaskAgent(AgentSystem):
                 - new_msg_history (list): A list of messages representing the message history of the interaction.
         """
         domain = inputs['domain']
+        if domain == "philosophy_writing":
+            from domains.philosophy_writing.task_agent import TaskAgent as PhilosophyWritingTaskAgent
+
+            agent = PhilosophyWritingTaskAgent(model=self.model, chat_history_file=self.logger_manager.log_file)
+            return agent.forward(inputs)
+
         instruction = f"""You are an agent.
 
 Task input:
