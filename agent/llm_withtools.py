@@ -37,6 +37,8 @@ def should_retry_tool_use(response, tool_uses=None):
     Check if the response attempts to use a tool,
     but ran out of output context.
     """
+    if not isinstance(response, str):
+        return False
     # If there are tool uses, we don't need to check for retry
     if tool_uses is not None and len(tool_uses) > 0:
         return False
@@ -64,6 +66,10 @@ def check_for_tool_uses(response):
     Checks if the response contains one or more tool calls in json code blocks.
     Returns a list of tool use dictionaries.
     """
+    if response is None:
+        return None
+    if not isinstance(response, str):
+        response = json.dumps(response, default=str)
     pattern = r'<json>\s*(\{.*?\})\s*</json>'
     matches = re.findall(pattern, response, re.DOTALL)
     tool_uses = []
